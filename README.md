@@ -1,19 +1,19 @@
-# Aventura Mexicana
+# Mexican Adventure
 
-A side-scrolling 2D platformer in the Mario style with a Mexican theme and three original heroes.
+A side-scrolling 2D platformer in the Mario style with a Mexican theme and three original animal heroes, each wearing a sombrero.
 
 ## Project Overview
-- **Name**: Aventura Mexicana (formerly Critter Quest)
+- **Name**: Mexican Adventure
 - **Goal**: A playable platformer built with a canvas game engine on Cloudflare Pages / Hono
 - **Features**:
-  - 3 selectable original heroes, each with a unique ability
-    - Lupita la Ajolote (axolotl): double jump
-    - Pancho el Armadillo (armadillo in a sombrero): super jump
-    - Quetzi el Quetzal: glide (hold jump while falling)
-  - 3 levels: Desierto Dorado, Cañón Rojo, Pirámide del Sol
-  - Stomp scorpions (alacranes), coin blocks (`?`), star blocks (`★`) for 8s of invincibility (el Sol)
-  - Clay pots as pipes, cacti, papel picado bunting, a tricolor goal flag, Spanish HUD and menus
-  - Pipes (solid obstacles), pits, coins with 1UP every 20 coins
+  - 3 selectable original heroes, each with a unique ability and a sombrero
+    - Lupita the Axolotl: double jump
+    - Pancho the Armadillo: super jump
+    - Quetzi the Quetzal: glide (hold jump while falling)
+  - 3 levels: Golden Desert, Red Canyon, Sun Pyramid
+  - Stomp scorpions, coin blocks (`?`), and Sun blocks (`★`) that grant 8 seconds of invincibility
+  - Clay pots as pipes, cacti, papel picado bunting, a tricolor goal flag
+  - Pits, coins with 1UP every 20 coins
   - Lives, score, level-clear and game-over screens
   - Keyboard, click/tap hero select, and on-screen touch controls
   - Synth sound effects via Web Audio (no asset files)
@@ -33,7 +33,7 @@ No API endpoints yet.
 | Action | Keyboard | Touch |
 |---|---|---|
 | Move | Arrow keys / A, D | ◀ ▶ buttons |
-| Jump (hold for higher) | Arrow Up / W / Space | JUMP button |
+| Jump (hold for higher) | Arrow Up / W / Space | JUMP! button |
 | Select hero | Click a card or press 1 / 2 / 3 | Tap a card |
 | Start / continue | Enter or Space | Tap the selected card |
 
@@ -44,15 +44,15 @@ No API endpoints yet.
 
 ## User Guide
 1. Pick a hero on the title screen and press Enter or Space.
-2. Run right and jump over or onto enemies. Land on a Gloop to stomp it.
-3. Hit `?` blocks from below for coins and `★` blocks for a star.
+2. Run right and jump over or onto enemies. Land on a scorpion to stomp it.
+3. Hit `?` blocks from below for coins and `★` blocks for the Sun power.
 4. Avoid pits and touching enemies from the side. You have 3 lives.
 5. Reach the flag at the end of each level to advance.
 
 ## Features Not Yet Implemented
 - Sound on/off toggle and mute button
 - Save progress between sessions
-- Power-ups beyond the star (for example, a growth mushroom)
+- Power-ups beyond the Sun
 - Boss fights and secret areas
 - Gamepad support
 

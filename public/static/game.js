@@ -23,19 +23,19 @@
   // Each has a unique ability.
   const CHARACTERS = [
     {
-      id: 'lupita', name: 'Lupita la Ajolote', ability: 'double', abilityName: 'Double jump',
+      id: 'lupita', name: 'Lupita the Axolotl', ability: 'double', abilityName: 'Double jump',
       blurb: 'A bonus hop in mid-air.',
       color: '#f48fb1', dark: '#c2185b', belly: '#fff0f6',
       speed: 4.2, jump: -12.6
     },
     {
-      id: 'pancho', name: 'Pancho el Armadillo', ability: 'super', abilityName: 'Super jump',
+      id: 'pancho', name: 'Pancho the Armadillo', ability: 'super', abilityName: 'Super jump',
       blurb: 'Towering leaps, slower steps.',
       color: '#c79a5b', dark: '#8a5a2b', belly: '#f3e0b5',
       speed: 3.3, jump: -14.8
     },
     {
-      id: 'quetzi', name: 'Quetzi el Quetzal', ability: 'glide', abilityName: 'Glide',
+      id: 'quetzi', name: 'Quetzi the Quetzal', ability: 'glide', abilityName: 'Glide',
       blurb: 'Hold jump while falling to soar.',
       color: '#1fa37a', dark: '#0b6e52', belly: '#e53935',
       speed: 4.6, jump: -11.8
@@ -49,7 +49,7 @@
   //  deco: columns where a cactus stands on the ground (decoration only)
   const LEVELS = [
     {
-      name: 'Desierto Dorado', width: 100, enemySpeed: 1.0,
+      name: 'Golden Desert', width: 100, enemySpeed: 1.0,
       sky: ['#4fc3f7', '#fff3d6'], hill: '#e3b778', far: '#d9915e',
       deco: [6, 20, 45, 62, 80, 95],
       ops: [
@@ -78,7 +78,7 @@
       ]
     },
     {
-      name: 'Cañón Rojo', width: 130, enemySpeed: 1.3,
+      name: 'Red Canyon', width: 130, enemySpeed: 1.3,
       sky: ['#ff8a5c', '#ffd28a'], hill: '#b5562a', far: '#8c3a16',
       deco: [3, 30, 52, 100, 120],
       ops: [
@@ -112,7 +112,7 @@
       ]
     },
     {
-      name: 'Pirámide del Sol', width: 150, enemySpeed: 1.6,
+      name: 'Sun Pyramid', width: 150, enemySpeed: 1.6,
       sky: ['#ff6f91', '#ffd6a5'], hill: '#c9975a', far: '#a8703f', pyramid: true,
       deco: [5, 25, 56, 90, 115, 140],
       ops: [
@@ -380,7 +380,7 @@
       p.airJumpUsed = true;
       p.jumpBuf = 0;
       SFX.jump();
-      spawnText(p.x + p.w / 2, p.y, '¡hop!', '#ffd0a0');
+      spawnText(p.x + p.w / 2, p.y, 'hop!', '#ffd0a0');
     }
 
     // Variable jump height: releasing jump early shortens the hop
@@ -536,7 +536,7 @@
         p.invincible = STAR_FRAMES;
         game.score += 1000;
         SFX.power();
-        spawnText(it.x + 12, it.y, '¡SOL!', '#ffe066');
+        spawnText(it.x + 12, it.y, 'SUN!', '#ffe066');
       }
     }
     game.items = game.items.filter(i => i.alive);
@@ -1005,6 +1005,15 @@
     ctx.restore();
   }
 
+  // Sombrero: (x, y) is the brim centre; the crown rises above it
+  function drawSombrero(g, x, y, s) {
+    g.fillStyle = '#e0b04a';
+    g.beginPath(); g.ellipse(x, y, 6 * s, 6 * s, 0, Math.PI, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(x, y, 14 * s, 3.5 * s, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#c62828';
+    g.fillRect(x - 6 * s, y - 2.5 * s, 12 * s, 2.5 * s);
+  }
+
   function eyeAt(g, ex, ey) {
     g.fillStyle = '#ffffff';
     g.beginPath(); g.arc(ex, ey, 3, 0, Math.PI * 2); g.fill();
@@ -1052,6 +1061,7 @@
       g.lineWidth = 1.6;
       g.beginPath(); g.arc(6, -20, 3, 0.2, 1.3); g.stroke();
       eyeAt(g, 5, -24);
+      drawSombrero(g, 1, -29, 0.85);
 
     } else if (ch.id === 'pancho') {
       // Armadillo with a sombrero
@@ -1079,13 +1089,7 @@
       g.beginPath(); g.arc(16.5, -17.5, 1, 0, Math.PI * 2); g.fill();
       eyeAt(g, 10, -20);
 
-      // Sombrero
-      g.fillStyle = '#e0b04a';
-      g.beginPath(); g.ellipse(7, -26, 6, 6, 0, Math.PI, Math.PI * 2); g.fill();
-      g.fillStyle = '#c62828';
-      g.fillRect(1, -25, 12, 2.5);
-      g.fillStyle = '#e0b04a';
-      g.beginPath(); g.ellipse(7, -25, 14, 3.5, 0, 0, Math.PI * 2); g.fill();
+      drawSombrero(g, 7, -25, 1);
 
     } else if (ch.id === 'quetzi') {
       // Quetzal: long tail, red chest, crest and yellow beak
@@ -1117,7 +1121,7 @@
       g.fillStyle = body;
       g.beginPath(); g.arc(3, -23, 8, 0, Math.PI * 2); g.fill();
       g.fillStyle = ch.dark;
-      g.beginPath(); g.moveTo(-3, -27); g.lineTo(-9, -33); g.lineTo(1, -29); g.closePath(); g.fill();
+      drawSombrero(g, 3, -29, 0.9);
 
       g.fillStyle = '#ffc107';
       g.beginPath(); g.moveTo(9, -25); g.lineTo(17, -22); g.lineTo(9, -20); g.closePath(); g.fill();
@@ -1143,13 +1147,13 @@
   function drawHUD() {
     const L = game.level;
     const p = game.player;
-    text(`PUNTOS ${String(game.score).padStart(6, '0')}`, 20, 34, 20, '#ffffff');
-    text(`MONEDAS x${game.coins}`, 20, 62, 20, '#ffd23f');
-    text(`VIDAS x${game.lives}`, W - 20, 34, 20, '#ffffff', 'right');
-    text(`NIVEL ${game.levelIndex + 1} · ${L.name}`, W - 20, 62, 18, '#ffffff', 'right');
+    text(`SCORE ${String(game.score).padStart(6, '0')}`, 20, 34, 20, '#ffffff');
+    text(`COINS x${game.coins}`, 20, 62, 20, '#ffd23f');
+    text(`LIVES x${game.lives}`, W - 20, 34, 20, '#ffffff', 'right');
+    text(`LEVEL ${game.levelIndex + 1} · ${L.name}`, W - 20, 62, 18, '#ffffff', 'right');
     text(CHARACTERS[game.charIndex].name, W / 2, 34, 18, '#ffffff', 'center');
     if (p.invincible > 0) {
-      text(`¡SOL ${Math.ceil(p.invincible / 60)}s!`, W / 2, 62, 18, '#ffe066', 'center');
+      text(`SUN ${Math.ceil(p.invincible / 60)}s!`, W / 2, 62, 18, '#ffe066', 'center');
     }
   }
 
@@ -1164,8 +1168,8 @@
     game.camX = 0;
     drawBackground();
 
-    text('AVENTURA MEXICANA', W / 2, 110, 60, '#ffd23f', 'center');
-    text('Elige a tu héroe', W / 2, 150, 22, '#ffffff', 'center');
+    text('MEXICAN ADVENTURE', W / 2, 110, 60, '#ffd23f', 'center');
+    text('Choose your hero', W / 2, 150, 22, '#ffffff', 'center');
 
     CHARACTERS.forEach((ch, i) => {
       const x = CARD_XS[i], y = CARD_Y;
@@ -1200,8 +1204,8 @@
       text(String(i + 1), x + 20, y + 30, 18, '#444444', 'left');
     });
 
-    text('Clic en un héroe (o 1-3), luego Enter / Espacio para empezar', W / 2, 490, 18, '#ffffff', 'center');
-    text('Aplasta alacranes · Junta monedas · Golpea los bloques ¿? · Llega a la bandera', W / 2, 518, 16, '#ffffff', 'center', 'normal');
+    text('Click a hero (or press 1-3), then Enter / Space to start', W / 2, 490, 18, '#ffffff', 'center');
+    text('Stomp scorpions · Collect coins · Hit the ? blocks · Reach the flag', W / 2, 518, 16, '#ffffff', 'center', 'normal');
   }
 
   function render() {
@@ -1219,11 +1223,11 @@
     drawHUD();
 
     if (game.state === 'clear') {
-      panel('¡NIVEL COMPLETO!', '+500 de bonificación');
+      panel('LEVEL CLEAR!', '+500 bonus');
     } else if (game.state === 'over') {
-      panel('¡GAME OVER!', `Puntos finales ${game.score} · presiona Enter`);
+      panel('GAME OVER', `Final score ${game.score} · press Enter`);
     } else if (game.state === 'win') {
-      panel('¡GANASTE, AMIGO!', `Puntos finales ${game.score} · presiona Enter`);
+      panel('YOU WIN, AMIGO!', `Final score ${game.score} · press Enter`);
     }
   }
 

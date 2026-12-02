@@ -9,27 +9,27 @@ app.get('/', (c) => {
   return c.render(
     <main class="game-wrap">
       <header class="game-header">
-        <h1>Aventura Mexicana</h1>
-        <p>¡Un juego de plataformas con héroes mexicanos!</p>
+        <h1>Mexican Adventure</h1>
+        <p>A platformer adventure with three Mexican animal heroes!</p>
       </header>
 
-      <canvas id="game" width="960" height="544" aria-label="Aventura Mexicana game screen"></canvas>
+      <canvas id="game" width="960" height="544" aria-label="Mexican Adventure game screen"></canvas>
 
       <section class="controls" aria-label="Touch controls">
-        <button type="button" data-act="left" class="ctrl-btn" aria-label="Mover a la izquierda">&#9664;</button>
-        <button type="button" data-act="right" class="ctrl-btn" aria-label="Mover a la derecha">&#9654;</button>
-        <button type="button" data-act="jump" class="ctrl-btn ctrl-jump" aria-label="Saltar">¡SALTA!</button>
+        <button type="button" data-act="left" class="ctrl-btn" aria-label="Move left">&#9664;</button>
+        <button type="button" data-act="right" class="ctrl-btn" aria-label="Move right">&#9654;</button>
+        <button type="button" data-act="jump" class="ctrl-btn ctrl-jump" aria-label="Jump">JUMP!</button>
       </section>
 
-      <section class="help" aria-label="Cómo jugar">
-        <h2>Cómo jugar</h2>
+      <section class="help" aria-label="How to play">
+        <h2>How to play</h2>
         <ul>
-          <li><strong>Moverse:</strong> flechas o A / D</li>
-          <li><strong>Saltar:</strong> flecha arriba, W o Espacio (mantén para saltar más alto)</li>
-          <li><strong>Aplasta</strong> a los alacranes desde arriba; si los tocas de lado, te dañan</li>
-          <li><strong>Golpea los bloques ¿?</strong> desde abajo para monedas, y los bloques <strong>&#9733;</strong> para el Sol (invencible)</li>
-          <li><strong>Héroes:</strong> Lupita la Ajolote (doble salto), Pancho el Armadillo (salto súper), Quetzi el Quetzal (planea manteniendo salto)</li>
-          <li><strong>Elegir héroe:</strong> haz clic en una tarjeta o pulsa 1 / 2 / 3, luego Enter o Espacio</li>
+          <li><strong>Move:</strong> Arrow keys or A / D</li>
+          <li><strong>Jump:</strong> Arrow Up, W or Space (hold to jump higher)</li>
+          <li><strong>Stomp</strong> the scorpions from above; touching them from the side hurts you</li>
+          <li><strong>Hit ? blocks</strong> from below for coins, and <strong>&#9733; blocks</strong> for the Sun power (invincible)</li>
+          <li><strong>Heroes:</strong> Lupita the Axolotl (double jump), Pancho the Armadillo (super jump), Quetzi the Quetzal (glide while holding jump)</li>
+          <li><strong>Pick a hero:</strong> click a card or press 1 / 2 / 3, then Enter or Space</li>
         </ul>
       </section>
 
