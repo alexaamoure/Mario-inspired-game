@@ -7,7 +7,7 @@ export const renderer = jsxRenderer(({ children }) => {
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Mexican Adventure</title>
-        <link href="/static/style.css" rel="stylesheet" />
+        <link href="/static/style.css?v=3" rel="stylesheet" />
       </head>
       <body>{children}</body>
     </html>

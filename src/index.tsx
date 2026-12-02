@@ -37,7 +37,7 @@ app.get('/', (c) => {
         </ul>
       </section>
 
-      <script src="/static/game.js"></script>
+      <script src="/static/game.js?v=3"></script>
     </main>
   )
 })
