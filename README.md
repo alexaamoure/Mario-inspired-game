@@ -1,17 +1,18 @@
-# Critter Quest
+# Aventura Mexicana
 
-A side-scrolling 2D platformer in the Mario style, featuring three original heroes instead of Mario characters.
+A side-scrolling 2D platformer in the Mario style with a Mexican theme and three original heroes.
 
 ## Project Overview
-- **Name**: Critter Quest
-- **Goal**: A playable Mario-style platformer built with a canvas game engine on Cloudflare Pages / Hono
+- **Name**: Aventura Mexicana (formerly Critter Quest)
+- **Goal**: A playable platformer built with a canvas game engine on Cloudflare Pages / Hono
 - **Features**:
   - 3 selectable original heroes, each with a unique ability
-    - Fizz the Fox: double jump (hop once more in mid-air)
-    - Rex the Dino: super jump (higher leaps, slower movement)
-    - Pip the Penguin: glide (hold jump while falling)
-  - 3 levels: Sunny Meadow, Crystal Caves, Sky Castle
-  - Stomp enemies (Gloops), coin blocks (`?`), star blocks (`★`) for 8s invincibility
+    - Lupita la Ajolote (axolotl): double jump
+    - Pancho el Armadillo (armadillo in a sombrero): super jump
+    - Quetzi el Quetzal: glide (hold jump while falling)
+  - 3 levels: Desierto Dorado, Cañón Rojo, Pirámide del Sol
+  - Stomp scorpions (alacranes), coin blocks (`?`), star blocks (`★`) for 8s of invincibility (el Sol)
+  - Clay pots as pipes, cacti, papel picado bunting, a tricolor goal flag, Spanish HUD and menus
   - Pipes (solid obstacles), pits, coins with 1UP every 20 coins
   - Lives, score, level-clear and game-over screens
   - Keyboard, click/tap hero select, and on-screen touch controls

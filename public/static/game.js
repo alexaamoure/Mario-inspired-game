@@ -7,47 +7,51 @@
   const T = 32;                 // tile size (px)
   const W = 960, H = 544;       // canvas size (30 x 17 tiles)
   const ROWS = 17;
+  const GROUND_ROW = 14;        // row where the level's main ground starts
   const GRAVITY = 0.6;
   const MAX_FALL = 14;
   const COYOTE_FRAMES = 6;      // grace time after walking off a ledge
   const JUMP_BUFFER_FRAMES = 6; // jump pressed slightly early still counts
-  const STAR_FRAMES = 480;      // 8 seconds of invincibility
+  const STAR_FRAMES = 480;      // 8 seconds of invincibility (el Sol)
   const DEATH_FRAMES = 100;
   const CLEAR_FRAMES = 180;
-  const STEP = 1000 / 60;
 
   const CARD_W = 240, CARD_H = 250, CARD_Y = 180, CARD_XS = [80, 360, 640];
+  const FLAG_COLORS = ['#e53935', '#ffb300', '#43a047', '#1e88e5', '#d81b60', '#ff7043'];
 
-  // Original heroes (not Mario characters). Each has a unique ability.
+  // Original heroes inspired by Mexican animals and culture.
+  // Each has a unique ability.
   const CHARACTERS = [
     {
-      id: 'fizz', name: 'Fizz the Fox', ability: 'double', abilityName: 'Double jump',
-      blurb: 'Hop once more in mid-air.',
-      color: '#ff7a2f', dark: '#b84e12', belly: '#fff3e3',
+      id: 'lupita', name: 'Lupita la Ajolote', ability: 'double', abilityName: 'Double jump',
+      blurb: 'A bonus hop in mid-air.',
+      color: '#f48fb1', dark: '#c2185b', belly: '#fff0f6',
       speed: 4.2, jump: -12.6
     },
     {
-      id: 'rex', name: 'Rex the Dino', ability: 'super', abilityName: 'Super jump',
-      blurb: 'Towering leaps, slower feet.',
-      color: '#43c46b', dark: '#23834a', belly: '#eaffd8',
+      id: 'pancho', name: 'Pancho el Armadillo', ability: 'super', abilityName: 'Super jump',
+      blurb: 'Towering leaps, slower steps.',
+      color: '#c79a5b', dark: '#8a5a2b', belly: '#f3e0b5',
       speed: 3.3, jump: -14.8
     },
     {
-      id: 'pip', name: 'Pip the Penguin', ability: 'glide', abilityName: 'Glide',
-      blurb: 'Hold jump while falling to float.',
-      color: '#3d7bff', dark: '#1e4fb8', belly: '#ffffff',
+      id: 'quetzi', name: 'Quetzi el Quetzal', ability: 'glide', abilityName: 'Glide',
+      blurb: 'Hold jump while falling to soar.',
+      color: '#1fa37a', dark: '#0b6e52', belly: '#e53935',
       speed: 4.6, jump: -11.8
     }
   ];
 
   // Level legend:
   //  G ground   B brick    ? coin block   ! star block   U used block
-  //  P pipe     C coin     E enemy        S spawn        F flag pole
+  //  P clay pot C coin     E enemy        S spawn        F flag pole
   //  ops are [col1, row1, col2, row2, char] applied in order (inclusive)
+  //  deco: columns where a cactus stands on the ground (decoration only)
   const LEVELS = [
     {
-      name: 'Sunny Meadow', width: 100, enemySpeed: 1.0,
-      sky: ['#6ec6ff', '#e4f6ff'], hill: '#7fd38a',
+      name: 'Desierto Dorado', width: 100, enemySpeed: 1.0,
+      sky: ['#4fc3f7', '#fff3d6'], hill: '#e3b778', far: '#d9915e',
+      deco: [6, 20, 45, 62, 80, 95],
       ops: [
         [0, 14, 29, 16, 'G'],
         [1, 13, 1, 13, 'S'],
@@ -74,8 +78,9 @@
       ]
     },
     {
-      name: 'Crystal Caves', width: 130, enemySpeed: 1.3,
-      sky: ['#1d1f4f', '#4b3f8f'], hill: '#2f2d6e',
+      name: 'Cañón Rojo', width: 130, enemySpeed: 1.3,
+      sky: ['#ff8a5c', '#ffd28a'], hill: '#b5562a', far: '#8c3a16',
+      deco: [3, 30, 52, 100, 120],
       ops: [
         [0, 14, 19, 16, 'G'],
         [1, 13, 1, 13, 'S'],
@@ -107,8 +112,9 @@
       ]
     },
     {
-      name: 'Sky Castle', width: 150, enemySpeed: 1.6,
-      sky: ['#ff9f68', '#ffe1b0'], hill: '#e0785a',
+      name: 'Pirámide del Sol', width: 150, enemySpeed: 1.6,
+      sky: ['#ff6f91', '#ffd6a5'], hill: '#c9975a', far: '#a8703f', pyramid: true,
+      deco: [5, 25, 56, 90, 115, 140],
       ops: [
         [0, 14, 14, 16, 'G'],
         [1, 13, 1, 13, 'S'],
@@ -374,13 +380,13 @@
       p.airJumpUsed = true;
       p.jumpBuf = 0;
       SFX.jump();
-      spawnText(p.x + p.w / 2, p.y, 'hop!', '#ffd0a0');
+      spawnText(p.x + p.w / 2, p.y, '¡hop!', '#ffd0a0');
     }
 
     // Variable jump height: releasing jump early shortens the hop
     if (!held.jump && p.vy < -4) p.vy = -4;
 
-    // Glide (Pip): holding jump while falling slows the descent
+    // Glide (Quetzi): holding jump while falling slows the descent
     p.gliding = false;
     if (ch.ability === 'glide' && held.jump && !p.onGround && p.vy > 0) {
       p.vy = Math.min(p.vy, 1.2);
@@ -530,7 +536,7 @@
         p.invincible = STAR_FRAMES;
         game.score += 1000;
         SFX.power();
-        spawnText(it.x + 12, it.y, 'STAR!', '#ffe066');
+        spawnText(it.x + 12, it.y, '¡SOL!', '#ffe066');
       }
     }
     game.items = game.items.filter(i => i.alive);
@@ -616,7 +622,7 @@
     ctx.textAlign = align;
     ctx.lineJoin = 'round';
     ctx.lineWidth = Math.max(3, size / 6);
-    ctx.strokeStyle = 'rgba(20, 10, 40, 0.75)';
+    ctx.strokeStyle = 'rgba(60, 20, 0, 0.75)';
     ctx.strokeText(str, x, y);
     ctx.fillStyle = color;
     ctx.fillText(str, x, y);
@@ -643,6 +649,36 @@
     ctx.closePath();
   }
 
+  // Papel picado bunting strung across the top of the screen
+  function drawBunting() {
+    const bez = (t) => (1 - t) * (1 - t) * 4 + 2 * (1 - t) * t * 22 + t * t * 4;
+    ctx.strokeStyle = 'rgba(70, 35, 10, 0.7)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 4);
+    ctx.quadraticCurveTo(W / 2, 22, W, 4);
+    ctx.stroke();
+
+    const off = (game.camX * 0.12) % 64;
+    for (let i = -1; i < W / 64 + 2; i++) {
+      const x = i * 64 - off + 32;
+      const t = Math.min(1, Math.max(0, x / W));
+      const y = bez(t);
+      ctx.fillStyle = FLAG_COLORS[((i % FLAG_COLORS.length) + FLAG_COLORS.length) % FLAG_COLORS.length];
+      ctx.beginPath();
+      ctx.moveTo(x - 11, y);
+      ctx.lineTo(x + 11, y);
+      ctx.lineTo(x, y + 14);
+      ctx.closePath();
+      ctx.fill();
+      // little cut-out holes of the papel picado
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      ctx.beginPath();
+      ctx.arc(x, y + 5, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   function drawBackground() {
     const L = game.level || LEVELS[0];
     const grd = ctx.createLinearGradient(0, 0, 0, H);
@@ -651,13 +687,47 @@
     ctx.fillStyle = grd;
     ctx.fillRect(0, 0, W, H);
 
-    // Clouds (slow parallax)
+    // Sun with glow (very slow parallax)
+    const sx = 740 - game.camX * 0.05, sy = 150;
+    const glow = ctx.createRadialGradient(sx, sy, 30, sx, sy, 130);
+    glow.addColorStop(0, 'rgba(255, 230, 120, 0.75)');
+    glow.addColorStop(1, 'rgba(255, 230, 120, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(sx, sy, 130, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffd54a';
+    ctx.beginPath(); ctx.arc(sx, sy, 44, 0, Math.PI * 2); ctx.fill();
+
+    // Clouds
     for (let i = 0; i < 6; i++) {
       const x = (((i * 230) - game.camX * 0.25) % 1000 + 1000) % 1000 - 40;
-      cloud(x, 60 + (i % 3) * 60, 1 + (i % 2) * 0.3);
+      cloud(x, 90 + (i % 3) * 50, 1 + (i % 2) * 0.3);
     }
 
-    // Hills (medium parallax)
+    // Distant mesas (parallax 0.2)
+    ctx.fillStyle = L.far;
+    const moff = (game.camX * 0.2) % 420;
+    for (let x = -420; x < W + 420; x += 420) {
+      const bx = x - moff;
+      ctx.beginPath();
+      ctx.moveTo(bx, H - 120);
+      ctx.lineTo(bx + 50, H - 230);
+      ctx.lineTo(bx + 170, H - 230);
+      ctx.lineTo(bx + 220, H - 120);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Stepped pyramid for the last level
+    if (L.pyramid) {
+      const px = 560 - game.camX * 0.3;
+      for (let i = 0; i < 5; i++) {
+        const w = 240 - i * 50;
+        ctx.fillStyle = i % 2 ? '#8e5d30' : '#a8703f';
+        ctx.fillRect(px + (240 - w) / 2, H - 120 - (i + 1) * 40, w, 40);
+      }
+    }
+
+    // Dunes / hills (parallax 0.5)
     ctx.fillStyle = L.hill;
     const off = (game.camX * 0.5) % 300;
     for (let x = -300; x < W + 300; x += 300) {
@@ -665,29 +735,34 @@
       ctx.ellipse(x - off + 150, H - 140, 180, 130, 0, Math.PI, Math.PI * 2);
       ctx.fill();
     }
+
+    drawBunting();
   }
 
   function drawGround(c, r) {
     const x = c * T, y = r * T;
-    ctx.fillStyle = '#9a6234';
+    ctx.fillStyle = '#e2b872';                 // sandstone
     ctx.fillRect(x, y, T, T);
-    ctx.fillStyle = '#7a4a25';
+    ctx.fillStyle = '#c99a52';
     ctx.fillRect(x + ((c * 13) % 20), y + 12 + ((r * 7) % 10), 6, 4);
     ctx.fillRect(x + ((c * 7 + 5) % 22), y + 24, 4, 3);
     if (!isSolid(c, r - 1)) {
-      ctx.fillStyle = '#58c45a';
-      ctx.fillRect(x, y, T, 8);
-      ctx.fillStyle = '#2f8f3a';
-      ctx.fillRect(x, y + 8, T, 3);
+      // Painted talavera-style tile strip on top
+      ctx.fillStyle = '#2a9d8f';
+      ctx.fillRect(x, y, T, 7);
+      ctx.fillStyle = '#fff3d0';
+      ctx.fillRect(x + ((c * 11) % 24) + 3, y + 2, 2, 2);
+      ctx.fillStyle = '#1f7a70';
+      ctx.fillRect(x, y + 7, T, 3);
     }
   }
 
   function drawBrick(x, y, r) {
-    ctx.fillStyle = '#d9742f';
+    ctx.fillStyle = '#c8603a';                 // terracotta brick
     ctx.fillRect(x, y, T, T);
-    ctx.fillStyle = '#f2a062';
+    ctx.fillStyle = '#e8906a';
     ctx.fillRect(x + 2, y + 2, T - 4, 2);
-    ctx.fillStyle = '#8c3f16';
+    ctx.fillStyle = '#6e2e14';
     ctx.fillRect(x, y + 15, T, 2);
     ctx.fillRect(x + 15, y, 2, 15);
     ctx.fillRect(r % 2 ? x + 7 : x + 23, y + 17, 2, 15);
@@ -695,9 +770,20 @@
 
   function drawQuestion(x, y, ch) {
     const pulse = 0.5 + 0.5 * Math.sin(game.frame * 0.12);
-    ctx.fillStyle = ch === '?' ? `hsl(44 95% ${60 + pulse * 8}%)` : `hsl(290 80% ${60 + pulse * 8}%)`;
+    ctx.fillStyle = ch === '?'
+      ? `hsl(40 90% ${58 + pulse * 8}%)`   // golden tile
+      : `hsl(12 85% ${56 + pulse * 8}%)`;  // sunset-orange tile
     ctx.fillRect(x, y, T, T);
-    ctx.strokeStyle = 'rgba(90, 50, 0, 0.6)';
+    // Talavera diamond pattern
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath();
+    ctx.moveTo(x + T / 2, y + 4);
+    ctx.lineTo(x + T - 4, y + T / 2);
+    ctx.lineTo(x + T / 2, y + T - 4);
+    ctx.lineTo(x + 4, y + T / 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(90, 40, 10, 0.7)';
     ctx.lineWidth = 2;
     ctx.strokeRect(x + 1, y + 1, T - 2, T - 2);
     ctx.fillStyle = '#fff8dc';
@@ -710,44 +796,60 @@
   }
 
   function drawUsed(x, y) {
-    ctx.fillStyle = '#8a5a2e';
+    ctx.fillStyle = '#6b4a2b';
     ctx.fillRect(x, y, T, T);
-    ctx.strokeStyle = '#5c3b1d';
+    ctx.strokeStyle = '#3d2817';
     ctx.lineWidth = 3;
     ctx.strokeRect(x + 1.5, y + 1.5, T - 3, T - 3);
   }
 
-  function drawPipe(c, r) {
+  // Clay pot (olla de barro) used as the pipe
+  function drawPot(c, r) {
     const x = c * T, y = r * T;
-    ctx.fillStyle = '#1f8f3d';
-    ctx.fillRect(x, y, T, T);
-    ctx.fillStyle = '#4fd17a';
-    ctx.fillRect(x + 6, y, 4, T);
-    ctx.fillStyle = '#145c28';
-    ctx.fillRect(x + T - 5, y, 3, T);
+    ctx.fillStyle = '#b5572a';
+    ctx.fillRect(x + 3, y, T - 6, T);
+    ctx.fillStyle = '#e08a5a';
+    ctx.fillRect(x + 7, y, 4, T);
+    ctx.fillStyle = '#6e2e14';
+    ctx.fillRect(x + T - 7, y, 3, T);
+    ctx.fillStyle = '#f2b632';
+    ctx.fillRect(x + 3, y + 12, T - 6, 3);
+    ctx.fillStyle = '#2a9d8f';
+    ctx.fillRect(x + 3, y + 18, T - 6, 2);
     if (game.grid[r - 1] && game.grid[r - 1][c] === 'P') return;
-    ctx.fillStyle = '#2fae55';
-    ctx.fillRect(x - 3, y, T + 6, 12);
-    ctx.fillStyle = '#145c28';
+    ctx.fillStyle = '#c8643a';
+    rr(ctx, x - 3, y, T + 6, 12, 4);
+    ctx.fill();
+    ctx.fillStyle = '#7a3418';
     ctx.fillRect(x - 3, y + 10, T + 6, 2);
-    ctx.fillStyle = '#7be39a';
-    ctx.fillRect(x, y + 2, 4, 7);
+    ctx.fillStyle = '#e8a07a';
+    ctx.fillRect(x, y + 2, 4, 6);
   }
 
   function drawCoin(x, y) {
     const w = Math.abs(Math.cos(game.frame * 0.08)) * 9 + 2;
-    ctx.fillStyle = '#ffd23f';
-    ctx.strokeStyle = '#b8860b';
+    ctx.fillStyle = '#f5c542';
+    ctx.strokeStyle = '#9a6b00';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.ellipse(x + T / 2, y + T / 2, w, 10, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    if (w > 6) {
+      ctx.fillStyle = '#9a6b00';
+      ctx.font = 'bold 12px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('$', x + T / 2, y + T / 2 + 1);
+      ctx.textBaseline = 'alphabetic';
+      ctx.textAlign = 'left';
+    }
   }
 
+  // Mexican tricolor flag on the goal pole
   function drawFlag(c, r) {
     const x = c * T, y = r * T, px = x + T / 2;
-    ctx.fillStyle = '#e8e8e8';
+    ctx.fillStyle = '#6b4a2b';
     ctx.fillRect(px - 2, y, 4, T);
     if (game.grid[r - 1] && game.grid[r - 1][c] === 'F') return;
     ctx.fillStyle = '#ffd23f';
@@ -755,19 +857,50 @@
     ctx.arc(px, y, 5, 0, Math.PI * 2);
     ctx.fill();
     const wave = Math.sin(game.frame * 0.15) * 3;
-    ctx.fillStyle = '#e53935';
+    const x0 = px + 2, x1 = px + 30;
+    ctx.save();
     ctx.beginPath();
-    ctx.moveTo(px + 2, y + 4);
-    ctx.lineTo(px + 30, y + 12 + wave);
-    ctx.lineTo(px + 2, y + 22);
+    ctx.moveTo(x0, y + 4);
+    ctx.lineTo(x1, y + 12 + wave);
+    ctx.lineTo(x0, y + 22);
     ctx.closePath();
-    ctx.fill();
+    ctx.clip();
+    const band = (x1 - x0) / 3;
+    ctx.fillStyle = '#1a8a4a';
+    ctx.fillRect(x0, y, band, T);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x0 + band, y, band, T);
+    ctx.fillStyle = '#c62828';
+    ctx.fillRect(x0 + band * 2, y, band + 2, T);
+    ctx.restore();
+  }
+
+  function drawCactus(x, base) {
+    ctx.fillStyle = '#3f8f4a';
+    rr(ctx, x + 12, base - 44, 8, 44, 4); ctx.fill();
+    rr(ctx, x + 4, base - 26, 8, 6, 3); ctx.fill();
+    rr(ctx, x + 4, base - 38, 6, 16, 3); ctx.fill();
+    rr(ctx, x + 20, base - 20, 8, 6, 3); ctx.fill();
+    rr(ctx, x + 22, base - 32, 6, 16, 3); ctx.fill();
+    ctx.strokeStyle = '#2c6b35';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x + 16, base - 40); ctx.lineTo(x + 16, base - 4);
+    ctx.stroke();
   }
 
   function drawTiles() {
     const L = game.level;
     const c0 = Math.max(0, Math.floor(game.camX / T) - 1);
     const c1 = Math.min(L.width - 1, Math.ceil((game.camX + W) / T) + 1);
+
+    // Cacti stand behind everything else
+    for (const dc of L.deco) {
+      if (dc >= c0 && dc <= c1 && game.grid[GROUND_ROW][dc] === 'G') {
+        drawCactus(dc * T, GROUND_ROW * T);
+      }
+    }
+
     for (let r = 0; r < ROWS; r++) {
       for (let c = c0; c <= c1; c++) {
         const ch = game.grid[r][c];
@@ -781,7 +914,7 @@
           case '?':
           case '!': drawQuestion(x, y + dy, ch); break;
           case 'U': drawUsed(x, y + dy); break;
-          case 'P': drawPipe(c, r); break;
+          case 'P': drawPot(c, r); break;
           case 'C': drawCoin(x, y); break;
           case 'F': drawFlag(c, r); break;
         }
@@ -789,39 +922,62 @@
     }
   }
 
-  function drawGloop(e) {
+  // Scorpion (alacrán) enemy
+  function drawScorpion(e) {
     const cx = e.x + e.w / 2, base = e.y + e.h;
     const hf = e.dead ? Math.max(0.15, e.squash / 30) : 1;
-    const bob = e.dead ? 0 : Math.abs(Math.sin(e.anim)) * 2;
-    const by = base - bob;
-    ctx.fillStyle = '#7d3cc8';
+    const bob = e.dead ? 0 : Math.abs(Math.sin(e.anim)) * 1.5;
+    const d = e.dir;
+    const dark = '#7a2e12', body = '#c4602e';
+
+    ctx.save();
+    ctx.translate(cx, base - bob);
+    ctx.scale(1, hf);
+    ctx.lineCap = 'round';
+
+    // Curled tail with stinger
+    ctx.strokeStyle = dark;
+    ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.ellipse(cx, by, 14, 20 * hf, 0, Math.PI, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#4b1f86';
-    ctx.fillRect(cx - 14, by - 1, 28, 3);
-    if (!e.dead) {
-      ctx.fillStyle = '#ffffff';
+    ctx.moveTo(-d * 10, -6);
+    ctx.quadraticCurveTo(-d * 22, -34, -d * 6, -32);
+    ctx.stroke();
+    ctx.fillStyle = dark;
+    ctx.beginPath(); ctx.arc(-d * 6, -32, 3, 0, Math.PI * 2); ctx.fill();
+
+    // Legs
+    ctx.lineWidth = 2;
+    for (const lx of [-8, -3, 2, 7]) {
       ctx.beginPath();
-      ctx.arc(cx - 5, by - 11, 4, 0, Math.PI * 2);
-      ctx.arc(cx + 5, by - 11, 4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#111';
-      ctx.beginPath();
-      ctx.arc(cx - 5 + e.dir, by - 10.5, 1.8, 0, Math.PI * 2);
-      ctx.arc(cx + 5 + e.dir, by - 10.5, 1.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#2a0f4f';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(cx - 9, by - 17); ctx.lineTo(cx - 2, by - 15);
-      ctx.moveTo(cx + 9, by - 17); ctx.lineTo(cx + 2, by - 15);
+      ctx.moveTo(lx, -3);
+      ctx.lineTo(lx + (lx < 0 ? -3 : 3), 1);
       ctx.stroke();
     }
+
+    // Body
+    ctx.fillStyle = body;
+    ctx.strokeStyle = dark;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(0, -8, 12, 6.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Pincer claw
+    ctx.beginPath(); ctx.arc(d * 15, -14, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Head
+    ctx.fillStyle = '#a24a20';
+    ctx.beginPath(); ctx.arc(d * 7, -12, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    if (!e.dead) {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(d * 5, -14, 2.2, 0, Math.PI * 2); ctx.arc(d * 9, -14, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#111';
+      ctx.beginPath(); ctx.arc(d * 5 + d * 0.6, -14, 1.2, 0, Math.PI * 2); ctx.arc(d * 9 + d * 0.6, -14, 1.2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
   }
 
   function drawEnemies() {
-    for (const e of game.enemies) drawGloop(e);
+    for (const e of game.enemies) drawScorpion(e);
   }
 
   function drawItems() {
@@ -830,8 +986,8 @@
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(game.frame * 0.1);
-      ctx.fillStyle = '#ffe066';
-      ctx.strokeStyle = '#b8860b';
+      ctx.fillStyle = '#ffb300';
+      ctx.strokeStyle = '#b45309';
       ctx.lineWidth = 2;
       starPath(0, 0, 12, 5.5);
       ctx.fill();
@@ -849,89 +1005,124 @@
     ctx.restore();
   }
 
+  function eyeAt(g, ex, ey) {
+    g.fillStyle = '#ffffff';
+    g.beginPath(); g.arc(ex, ey, 3, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#222';
+    g.beginPath(); g.arc(ex + 1, ey, 1.6, 0, Math.PI * 2); g.fill();
+  }
+
   // Hero drawing: (x, y) is the feet position, facing right at scale 1.
   function drawHero(g, ch, x, y, o) {
     const s = o.scale || 1;
     const face = o.face || 1;
     const legSwing = o.onGround ? Math.sin(o.walk || 0) * 3 : 0;
     const body = o.invincible ? `hsl(${(o.frame * 12) % 360} 95% 60%)` : ch.color;
-    const legColor = ch.id === 'pip' ? '#ffb020' : ch.dark;
 
     g.save();
     g.globalAlpha = o.alpha == null ? 1 : o.alpha;
     g.translate(x, y);
     g.scale(face * s, s);
+    g.lineCap = 'round';
 
-    // Back parts
-    if (ch.id === 'fizz') {
-      g.fillStyle = body;
-      g.beginPath(); g.ellipse(-14, -13, 8, 4, -0.5, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#ffffff';
-      g.beginPath(); g.ellipse(-19.5, -15.5, 3, 2.2, -0.5, 0, Math.PI * 2); g.fill();
-    } else if (ch.id === 'rex') {
-      g.fillStyle = body;
-      rr(g, -18, -13, 10, 5, 2); g.fill();
+    if (ch.id === 'lupita') {
+      // Axolotl: tail, feathery pink gills, round body, big smile
       g.fillStyle = ch.dark;
-      for (const sx of [-8, -3, 2]) {
-        g.beginPath(); g.moveTo(sx - 2, -18); g.lineTo(sx + 1, -26); g.lineTo(sx + 4, -18); g.closePath(); g.fill();
+      g.beginPath(); g.ellipse(-14, -9, 6, 3, -0.4, 0, Math.PI * 2); g.fill();
+      rr(g, -8 + legSwing, -7, 6, 7, 3); g.fill();
+      rr(g, 2 - legSwing, -7, 6, 7, 3); g.fill();
+
+      g.strokeStyle = '#ff4f8b';
+      g.lineWidth = 2.5;
+      for (let i = 0; i < 3; i++) {
+        g.beginPath(); g.moveTo(-5, -26 + i * 4); g.lineTo(-13, -29 + i * 4); g.stroke();
       }
-    } else if (ch.id === 'pip') {
+
+      g.fillStyle = body;
+      rr(g, -10, -20, 20, 15, 7); g.fill();
+      g.fillStyle = ch.belly;
+      g.beginPath(); g.ellipse(2, -12, 6, 6.5, 0, 0, Math.PI * 2); g.fill();
+
+      g.fillStyle = body;
+      g.beginPath(); g.arc(1, -23, 8.5, 0, Math.PI * 2); g.fill();
+
+      g.fillStyle = 'rgba(255, 120, 160, 0.6)';
+      g.beginPath(); g.arc(3, -18, 2, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = ch.dark;
+      g.lineWidth = 1.6;
+      g.beginPath(); g.arc(6, -20, 3, 0.2, 1.3); g.stroke();
+      eyeAt(g, 5, -24);
+
+    } else if (ch.id === 'pancho') {
+      // Armadillo with a sombrero
+      g.fillStyle = ch.dark;
+      rr(g, -8 + legSwing, -6, 6, 6, 2); g.fill();
+      rr(g, 2 - legSwing, -6, 6, 6, 2); g.fill();
+
+      g.fillStyle = body;
+      g.beginPath(); g.ellipse(0, -12, 11, 9, 0, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = ch.dark;
+      g.lineWidth = 1.5;
+      for (const bx of [-5, 0, 5]) {
+        g.beginPath(); g.moveTo(bx, -20.5); g.quadraticCurveTo(bx + 1.8, -12, bx, -3.5); g.stroke();
+      }
+      g.fillStyle = ch.belly;
+      g.beginPath(); g.ellipse(1, -4, 7, 3, 0, 0, Math.PI * 2); g.fill();
+
+      g.fillStyle = ch.dark;
+      g.beginPath(); g.arc(3, -23, 3, 0, Math.PI * 2); g.fill();
+      g.fillStyle = body;
+      g.beginPath(); g.arc(7, -18, 7, 0, Math.PI * 2); g.fill();
+      g.fillStyle = ch.belly;
+      rr(g, 12, -19, 5, 4, 2); g.fill();
+      g.fillStyle = '#222';
+      g.beginPath(); g.arc(16.5, -17.5, 1, 0, Math.PI * 2); g.fill();
+      eyeAt(g, 10, -20);
+
+      // Sombrero
+      g.fillStyle = '#e0b04a';
+      g.beginPath(); g.ellipse(7, -26, 6, 6, 0, Math.PI, Math.PI * 2); g.fill();
+      g.fillStyle = '#c62828';
+      g.fillRect(1, -25, 12, 2.5);
+      g.fillStyle = '#e0b04a';
+      g.beginPath(); g.ellipse(7, -25, 14, 3.5, 0, 0, Math.PI * 2); g.fill();
+
+    } else if (ch.id === 'quetzi') {
+      // Quetzal: long tail, red chest, crest and yellow beak
+      g.strokeStyle = ch.dark;
+      g.lineWidth = 3;
+      for (const dy of [-3, 0, 3]) {
+        g.beginPath();
+        g.moveTo(-8, -12);
+        g.quadraticCurveTo(-20, -14 + dy * 1.5, -30, -10 + dy * 2);
+        g.stroke();
+      }
+
       g.fillStyle = ch.dark;
       if (o.gliding) {
-        g.beginPath(); g.moveTo(-6, -16); g.lineTo(-23, -28); g.lineTo(-8, -8); g.closePath(); g.fill();
+        g.beginPath(); g.moveTo(-4, -18); g.lineTo(-18, -34); g.lineTo(6, -20); g.closePath(); g.fill();
       } else {
-        g.beginPath(); g.ellipse(-10, -12, 3, 5, 0.3, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.ellipse(-6, -13, 5, 8, 0.4, 0, Math.PI * 2); g.fill();
       }
-    }
 
-    // Legs
-    g.fillStyle = legColor;
-    rr(g, -8 + legSwing, -7, 6, 7, 2); g.fill();
-    rr(g, 2 - legSwing, -7, 6, 7, 2); g.fill();
-
-    // Body
-    g.fillStyle = body;
-    rr(g, -10, -20, 20, 15, 7); g.fill();
-    g.fillStyle = ch.belly;
-    g.beginPath();
-    if (ch.id === 'pip') g.ellipse(1, -12, 7, 8, 0, 0, Math.PI * 2);
-    else g.ellipse(2, -12, 6, 6.5, 0, 0, Math.PI * 2);
-    g.fill();
-
-    // Ears (fox) go behind the head
-    if (ch.id === 'fizz') {
-      g.fillStyle = body;
-      g.beginPath(); g.moveTo(-6, -27); g.lineTo(-7, -38); g.lineTo(1, -30); g.closePath(); g.fill();
-      g.beginPath(); g.moveTo(2, -30); g.lineTo(6, -38); g.lineTo(7, -27); g.closePath(); g.fill();
-      g.fillStyle = '#ffd7b0';
-      g.beginPath(); g.moveTo(-5, -29); g.lineTo(-6, -35); g.lineTo(-1, -30); g.closePath(); g.fill();
-    }
-
-    // Head
-    g.fillStyle = body;
-    g.beginPath(); g.arc(1, -23, 8.5, 0, Math.PI * 2); g.fill();
-
-    // Snout / beak
-    if (ch.id === 'fizz') {
-      g.fillStyle = ch.belly;
-      g.beginPath(); g.moveTo(6, -20); g.lineTo(15, -18); g.lineTo(6, -15); g.closePath(); g.fill();
-      g.fillStyle = '#222';
-      g.beginPath(); g.arc(14.5, -18.5, 1.6, 0, Math.PI * 2); g.fill();
-    } else if (ch.id === 'rex') {
-      g.fillStyle = body;
-      rr(g, 5, -22, 9, 6, 2); g.fill();
-      g.fillStyle = '#ffffff';
-      rr(g, 9, -17, 4, 2, 1); g.fill();
-    } else if (ch.id === 'pip') {
       g.fillStyle = '#ffb020';
-      g.beginPath(); g.moveTo(6, -25); g.lineTo(14, -22); g.lineTo(6, -19); g.closePath(); g.fill();
-    }
+      rr(g, -6 + legSwing, -7, 5, 7, 2); g.fill();
+      rr(g, 1 - legSwing, -7, 5, 7, 2); g.fill();
 
-    // Eye
-    g.fillStyle = '#ffffff';
-    g.beginPath(); g.arc(5, -24, 3, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#222';
-    g.beginPath(); g.arc(6, -24, 1.6, 0, Math.PI * 2); g.fill();
+      g.fillStyle = body;
+      g.beginPath(); g.ellipse(0, -12, 10, 9, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = ch.belly;
+      g.beginPath(); g.ellipse(3, -11, 6, 7, 0, 0, Math.PI * 2); g.fill();
+
+      g.fillStyle = body;
+      g.beginPath(); g.arc(3, -23, 8, 0, Math.PI * 2); g.fill();
+      g.fillStyle = ch.dark;
+      g.beginPath(); g.moveTo(-3, -27); g.lineTo(-9, -33); g.lineTo(1, -29); g.closePath(); g.fill();
+
+      g.fillStyle = '#ffc107';
+      g.beginPath(); g.moveTo(9, -25); g.lineTo(17, -22); g.lineTo(9, -20); g.closePath(); g.fill();
+      eyeAt(g, 6, -25);
+    }
 
     g.restore();
   }
@@ -952,18 +1143,18 @@
   function drawHUD() {
     const L = game.level;
     const p = game.player;
-    text(`SCORE ${String(game.score).padStart(6, '0')}`, 20, 34, 20, '#ffffff');
-    text(`COINS x${game.coins}`, 20, 62, 20, '#ffd23f');
-    text(`LIVES x${game.lives}`, W - 20, 34, 20, '#ffffff', 'right');
-    text(`WORLD ${game.levelIndex + 1} \u00b7 ${L.name}`, W - 20, 62, 18, '#ffffff', 'right');
+    text(`PUNTOS ${String(game.score).padStart(6, '0')}`, 20, 34, 20, '#ffffff');
+    text(`MONEDAS x${game.coins}`, 20, 62, 20, '#ffd23f');
+    text(`VIDAS x${game.lives}`, W - 20, 34, 20, '#ffffff', 'right');
+    text(`NIVEL ${game.levelIndex + 1} · ${L.name}`, W - 20, 62, 18, '#ffffff', 'right');
     text(CHARACTERS[game.charIndex].name, W / 2, 34, 18, '#ffffff', 'center');
     if (p.invincible > 0) {
-      text(`STAR ${Math.ceil(p.invincible / 60)}s`, W / 2, 62, 18, '#ffe066', 'center');
+      text(`¡SOL ${Math.ceil(p.invincible / 60)}s!`, W / 2, 62, 18, '#ffe066', 'center');
     }
   }
 
   function panel(title, sub) {
-    ctx.fillStyle = 'rgba(10, 8, 30, 0.55)';
+    ctx.fillStyle = 'rgba(60, 20, 0, 0.55)';
     ctx.fillRect(0, 0, W, H);
     text(title, W / 2, H / 2 - 10, 56, '#ffd23f', 'center');
     text(sub, W / 2, H / 2 + 36, 22, '#ffffff', 'center');
@@ -973,8 +1164,8 @@
     game.camX = 0;
     drawBackground();
 
-    text('CRITTER QUEST', W / 2, 110, 64, '#ffd23f', 'center');
-    text('Choose your hero', W / 2, 150, 22, '#ffffff', 'center');
+    text('AVENTURA MEXICANA', W / 2, 110, 60, '#ffd23f', 'center');
+    text('Elige a tu héroe', W / 2, 150, 22, '#ffffff', 'center');
 
     CHARACTERS.forEach((ch, i) => {
       const x = CARD_XS[i], y = CARD_Y;
@@ -984,32 +1175,33 @@
       rr(ctx, x, y, CARD_W, CARD_H, 18);
       ctx.fill();
       if (sel) {
-        ctx.strokeStyle = '#ffb000';
+        ctx.strokeStyle = '#e53935';
         ctx.lineWidth = 6;
         rr(ctx, x, y, CARD_W, CARD_H, 18);
         ctx.stroke();
       }
 
-      // Platform the hero stands on
+      // Sand platform the hero stands on, with a tile strip
       const feetY = y + 160;
-      ctx.fillStyle = '#7fd66a';
+      ctx.fillStyle = '#e2b872';
       rr(ctx, x + 30, feetY, CARD_W - 60, 10, 4);
       ctx.fill();
+      ctx.fillStyle = '#2a9d8f';
+      ctx.fillRect(x + 30, feetY, CARD_W - 60, 3);
 
       drawHero(ctx, ch, x + CARD_W / 2, feetY, {
         scale: 2.6, face: 1, walk: 0, onGround: true, frame: game.frame,
-        invincible: false, gliding: ch.id === 'pip' && sel
+        invincible: false, gliding: ch.id === 'quetzi' && sel
       });
 
-      ctx.fillStyle = '#222';
-      text(ch.name, x + CARD_W / 2, y + 200, 19, '#222222', 'center');
+      text(ch.name, x + CARD_W / 2, y + 200, 17, '#222222', 'center');
       text(`Ability: ${ch.abilityName}`, x + CARD_W / 2, y + 224, 16, '#c05a00', 'center');
       text(ch.blurb, x + CARD_W / 2, y + 244, 13, '#555555', 'center', 'normal');
       text(String(i + 1), x + 20, y + 30, 18, '#444444', 'left');
     });
 
-    text('Click a hero (or press 1-3), then Enter / Space to start', W / 2, 490, 18, '#ffffff', 'center');
-    text('Stomp enemies \u00b7 Grab coins \u00b7 Hit ? blocks \u00b7 Reach the flag', W / 2, 518, 16, '#ffffff', 'center', 'normal');
+    text('Clic en un héroe (o 1-3), luego Enter / Espacio para empezar', W / 2, 490, 18, '#ffffff', 'center');
+    text('Aplasta alacranes · Junta monedas · Golpea los bloques ¿? · Llega a la bandera', W / 2, 518, 16, '#ffffff', 'center', 'normal');
   }
 
   function render() {
@@ -1027,11 +1219,11 @@
     drawHUD();
 
     if (game.state === 'clear') {
-      panel('COURSE CLEAR!', '+500 bonus');
+      panel('¡NIVEL COMPLETO!', '+500 de bonificación');
     } else if (game.state === 'over') {
-      panel('GAME OVER', `Final score ${game.score} \u00b7 press Enter`);
+      panel('¡GAME OVER!', `Puntos finales ${game.score} · presiona Enter`);
     } else if (game.state === 'win') {
-      panel('YOU WIN!', `Final score ${game.score} \u00b7 press Enter`);
+      panel('¡GANASTE, AMIGO!', `Puntos finales ${game.score} · presiona Enter`);
     }
   }
 
@@ -1101,9 +1293,9 @@
   function frame(now) {
     acc += Math.min(now - last, 100);
     last = now;
-    while (acc >= STEP) {
+    while (acc >= 1000 / 60) {
       update();
-      acc -= STEP;
+      acc -= 1000 / 60;
     }
     render();
     requestAnimationFrame(frame);
