@@ -12,7 +12,7 @@ A side-scrolling 2D platformer in the Mario style, featuring three original hero
     - Pip the Penguin: glide (hold jump while falling)
   - 3 levels: Sunny Meadow, Crystal Caves, Sky Castle
   - Stomp enemies (Gloops), coin blocks (`?`), star blocks (`★`) for 8s invincibility
-  - Pipes, pits, moving platforms, coins with 1UP every 20 coins
+  - Pipes (solid obstacles), pits, coins with 1UP every 20 coins
   - Lives, score, level-clear and game-over screens
   - Keyboard, click/tap hero select, and on-screen touch controls
   - Synth sound effects via Web Audio (no asset files)
