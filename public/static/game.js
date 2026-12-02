@@ -12,33 +12,42 @@
   const MAX_FALL = 14;
   const COYOTE_FRAMES = 6;      // grace time after walking off a ledge
   const JUMP_BUFFER_FRAMES = 6; // jump pressed slightly early still counts
-  const STAR_FRAMES = 480;      // 8 seconds of invincibility (el Sol)
+  const STAR_FRAMES = 480;      // 8 seconds of invincibility (the Sun)
   const DEATH_FRAMES = 100;
   const CLEAR_FRAMES = 180;
 
+  // Ability tuning (frames at 60 per second)
+  const INVIS_FRAMES = 300;       // Fizz: 5 s invisible
+  const INVIS_COOLDOWN = 1800;    // Fizz: 30 s cooldown
+  const EAT_COOLDOWN = 24;        // Rex: short gap between chomps
+  const EAT_REACH = 84;           // Rex: how far in front he can chomp
+  const ICICLE_COOLDOWN = 1200;   // Pip: 20 s cooldown
+  const THAW_FRAMES = 480;        // frozen monsters thaw after 8 s
+
   const CARD_W = 240, CARD_H = 250, CARD_Y = 180, CARD_XS = [80, 360, 640];
   const FLAG_COLORS = ['#e53935', '#ffb300', '#43a047', '#1e88e5', '#d81b60', '#ff7043'];
+  const FIRE_KEYS = new Set(['KeyF', 'KeyJ']);
+  const POWER_KEYS = new Set(['KeyE', 'ShiftLeft', 'ShiftRight']);
 
-  // Original heroes inspired by Mexican animals and culture.
-  // Each has a unique ability.
+  // The three heroes. Each wears a sombrero.
   const CHARACTERS = [
     {
-      id: 'lupita', name: 'Lupita the Axolotl', ability: 'double', abilityName: 'Double jump',
-      blurb: 'A bonus hop in mid-air.',
-      color: '#f48fb1', dark: '#c2185b', belly: '#fff0f6',
-      speed: 4.2, jump: -12.6
+      id: 'fizz', name: 'Fizz the Fox', abilityName: 'Double jump \u00b7 Vanish',
+      blurb: "Vanish 5s: monsters can't hurt you",
+      color: '#ff7a2f', dark: '#b84e12', belly: '#fff3e3',
+      speed: 4.2, jump: -12.6, ability: 'double'
     },
     {
-      id: 'pancho', name: 'Pancho the Armadillo', ability: 'super', abilityName: 'Super jump',
-      blurb: 'Towering leaps, slower steps.',
-      color: '#c79a5b', dark: '#8a5a2b', belly: '#f3e0b5',
-      speed: 3.3, jump: -14.8
+      id: 'rex', name: 'Rex the Dino', abilityName: 'Super jump \u00b7 Chomp',
+      blurb: 'Left-click to chomp the monsters',
+      color: '#43c46b', dark: '#23834a', belly: '#eaffd8',
+      speed: 3.3, jump: -14.8, ability: 'super'
     },
     {
-      id: 'quetzi', name: 'Quetzi the Quetzal', ability: 'glide', abilityName: 'Glide',
-      blurb: 'Hold jump while falling to soar.',
-      color: '#1fa37a', dark: '#0b6e52', belly: '#e53935',
-      speed: 4.6, jump: -11.8
+      id: 'pip', name: 'Pip the Penguin', abilityName: 'Glide \u00b7 Icicle',
+      blurb: 'Freeze monsters, then throw the ice',
+      color: '#3d7bff', dark: '#1e4fb8', belly: '#ffffff',
+      speed: 4.6, jump: -11.8, ability: 'glide'
     }
   ];
 
@@ -165,11 +174,12 @@
     score: 0, coins: 0, lives: 3,
     grid: [], level: null, player: null,
     enemies: [], items: [], bumps: new Map(), texts: [],
+    icicles: [], cubes: [],   // Pip's projectiles
     camX: 0, frame: 0, timer: 0
   };
 
   const held = { left: false, right: false, jump: false };
-  const edges = { jump: false, confirm: false, menu: 0, pick: -1 };
+  const edges = { jump: false, confirm: false, menu: 0, pick: -1, fire: false, power: false };
 
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
@@ -205,7 +215,12 @@
     power: () => tone(523, 0.45, 'triangle', 1046),
     bump: () => tone(180, 0.06, 'triangle', 120),
     oneup: () => [660, 880, 1320].forEach((f, i) => setTimeout(() => tone(f, 0.1, 'square'), i * 80)),
-    clear: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.18, 'triangle'), i * 130))
+    clear: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.18, 'triangle'), i * 130)),
+    chomp: () => tone(300, 0.15, 'sawtooth', 120, 0.08),
+    freeze: () => tone(1500, 0.25, 'triangle', 700),
+    throw: () => tone(400, 0.12, 'triangle', 800),
+    shatter: () => tone(900, 0.2, 'square', 300),
+    vanish: () => tone(700, 0.4, 'sine', 200)
   };
 
   // ---------------------------------------------------------------------------
@@ -218,7 +233,10 @@
       onGround: false, face: 1, walk: 0,
       coyote: 0, jumpBuf: 0, airJumpUsed: false, gliding: false,
       invincible: 0, dead: false, deadTimer: 0, bumped: null,
-      char: CHARACTERS[game.charIndex]
+      char: CHARACTERS[game.charIndex],
+      invisTimer: 0, invisCD: 0,    // Fizz: vanish
+      eatCD: 0, eatAnim: 0,         // Rex: chomp
+      iceCD: 0, holding: false      // Pip: icicle and ice cube
     };
   }
 
@@ -226,7 +244,8 @@
     return {
       x: c * T + 2, y: r * T + 4, w: 28, h: 28,
       vx: 0, vy: 0, dir: -1, onGround: false,
-      dead: false, squash: 0, anim: Math.random() * 6, bumped: null
+      dead: false, squash: 0, anim: Math.random() * 6, bumped: null,
+      frozen: false, thaw: 0, gone: false
     };
   }
 
@@ -260,6 +279,8 @@
     game.items = [];
     game.bumps = new Map();
     game.texts = [];
+    game.icicles = [];
+    game.cubes = [];
     game.player = makePlayer(spawn.c, spawn.r);
     game.camX = 0;
   }
@@ -346,7 +367,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Player
+  // Player movement
   // ---------------------------------------------------------------------------
   function updatePlayer() {
     const p = game.player;
@@ -386,7 +407,7 @@
     // Variable jump height: releasing jump early shortens the hop
     if (!held.jump && p.vy < -4) p.vy = -4;
 
-    // Glide (Quetzi): holding jump while falling slows the descent
+    // Glide (Pip): holding jump while falling slows the descent
     p.gliding = false;
     if (ch.ability === 'glide' && held.jump && !p.onGround && p.vy > 0) {
       p.vy = Math.min(p.vy, 1.2);
@@ -480,6 +501,123 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Abilities
+  // ---------------------------------------------------------------------------
+  function tickAbilities(p) {
+    if (p.invisTimer > 0) p.invisTimer--;
+    if (p.invisCD > 0) p.invisCD--;
+    if (p.eatCD > 0) p.eatCD--;
+    if (p.eatAnim > 0) p.eatAnim--;
+    if (p.iceCD > 0) p.iceCD--;
+  }
+
+  // POWER (E / Shift / right-click / POWER button): Fizz vanishes
+  function usePower(p) {
+    if (p.char.id !== 'fizz' || p.invisTimer > 0 || p.invisCD > 0) return;
+    p.invisTimer = INVIS_FRAMES;
+    p.invisCD = INVIS_COOLDOWN;
+    SFX.vanish();
+    spawnText(p.x + p.w / 2, p.y - 6, 'VANISH!', '#ffd0a0');
+  }
+
+  // FIRE (left click / F / J / FIRE button): depends on the hero
+  function useFire(p) {
+    if (p.char.id === 'rex') return tryEat(p);
+    if (p.char.id === 'pip') {
+      if (p.holding) return throwCube(p);
+      if (p.iceCD === 0) shootIcicle(p);
+    }
+  }
+
+  // Rex chomps the nearest live monster in front of him
+  function tryEat(p) {
+    if (p.eatCD > 0) return;
+    p.eatCD = EAT_COOLDOWN;
+    p.eatAnim = 14;
+    SFX.chomp();
+    const cx = p.x + p.w / 2;
+    const x0 = p.face > 0 ? cx : cx - EAT_REACH;
+    const x1 = p.face > 0 ? cx + EAT_REACH : cx;
+    for (const e of game.enemies) {
+      if (e.dead || e.gone || e.frozen) continue;
+      if (e.x + e.w < x0 || e.x > x1) continue;
+      if (e.y + e.h < p.y || e.y > p.y + p.h) continue;
+      killEnemy(e, 300);
+      spawnText(e.x + e.w / 2, e.y - 14, 'CHOMP!', '#b6ff6e');
+      return;
+    }
+  }
+
+  // Pip shoots a short icicle that freezes the first monster it hits
+  function shootIcicle(p) {
+    const dir = p.face;
+    game.icicles.push({
+      x: dir > 0 ? p.x + p.w : p.x - 16,
+      y: p.y + 10, vx: dir * 10, w: 16, h: 6, life: 16
+    });
+    p.iceCD = ICICLE_COOLDOWN;
+    SFX.throw();
+  }
+
+  // Pip throws the ice cube he is carrying
+  function throwCube(p) {
+    p.holding = false;
+    game.cubes.push({
+      x: p.face > 0 ? p.x + p.w - 4 : p.x - 22,
+      y: p.y + 2,
+      vx: p.face * 9, vy: -4,
+      w: 26, h: 26, life: 240,
+      dead: false, onGround: false, bumped: null
+    });
+    SFX.throw();
+  }
+
+  function freezeEnemy(e) {
+    e.frozen = true;
+    e.thaw = THAW_FRAMES;
+    e.vx = 0;
+    SFX.freeze();
+    spawnText(e.x + e.w / 2, e.y - 10, 'FROZEN!', '#9ae6ff');
+  }
+
+  function updateIcicles() {
+    for (const ic of game.icicles) {
+      ic.life--;
+      ic.x += ic.vx;
+      const frontCol = Math.floor((ic.vx > 0 ? ic.x + ic.w : ic.x) / T);
+      if (isSolid(frontCol, Math.floor((ic.y + ic.h / 2) / T))) ic.life = 0;
+      for (const e of game.enemies) {
+        if (e.dead || e.gone || e.frozen) continue;
+        if (overlap(ic, e)) { freezeEnemy(e); ic.life = 0; break; }
+      }
+    }
+    game.icicles = game.icicles.filter(ic => ic.life > 0);
+  }
+
+  // Thrown ice cubes slide, bounce off walls, and shatter on monsters
+  function updateCubes() {
+    for (const c of game.cubes) {
+      c.life--;
+      if (stepBody(c)) c.life = 0;
+      if (c.onGround) {
+        c.vx *= 0.94;
+        if (Math.abs(c.vx) < 0.6) c.life = 0;
+      }
+      if (c.y > H) c.life = 0;
+      for (const e of game.enemies) {
+        if (e.dead || e.gone) continue;
+        if (overlap(c, e)) {
+          killEnemy(e, 300);
+          SFX.shatter();
+          c.life = 0;
+          break;
+        }
+      }
+    }
+    game.cubes = game.cubes.filter(c => c.life > 0);
+  }
+
+  // ---------------------------------------------------------------------------
   // Enemies, items, texts
   // ---------------------------------------------------------------------------
   function killEnemy(e, pts) {
@@ -493,13 +631,27 @@
     const p = game.player;
     if (p.dead) return;
     for (const e of game.enemies) {
-      if (e.dead || !overlap(p, e)) continue;
+      if (e.dead || e.gone || !overlap(p, e)) continue;
+
+      // Frozen monsters are ice cubes: Pip picks them up, others pass safely
+      if (e.frozen) {
+        if (p.char.id === 'pip' && !p.holding) {
+          e.gone = true;
+          p.holding = true;
+          SFX.power();
+          spawnText(e.x + e.w / 2, e.y, 'got ice!', '#9ae6ff');
+        }
+        continue;
+      }
+
       if (p.invincible > 0) { killEnemy(e, 200); continue; }
       const stomp = p.vy > 0 && p.prevY + p.h <= e.y + 10;
       if (stomp) {
         killEnemy(e, 200);
         p.vy = held.jump ? -10.5 : -7.5;   // bounce off the enemy
         SFX.stomp();
+      } else if (p.invisTimer > 0) {
+        continue;                          // Fizz is vanished: monsters can't hurt him
       } else {
         playerDie();
         return;
@@ -510,6 +662,16 @@
   function updateEnemies() {
     for (const e of game.enemies) {
       if (e.dead) { e.squash--; continue; }
+
+      if (e.frozen) {
+        e.vx = 0;
+        stepBody(e);
+        if (e.y > H + 40) e.gone = true;
+        e.thaw--;
+        if (e.thaw <= 0) e.frozen = false;
+        continue;
+      }
+
       e.vx = e.dir * game.level.enemySpeed;
       const hitWall = stepBody(e);
       if (hitWall) e.dir = -e.dir;
@@ -521,7 +683,7 @@
       }
       e.anim += 0.2;
     }
-    game.enemies = game.enemies.filter(e => !(e.dead && e.squash <= 0));
+    game.enemies = game.enemies.filter(e => !e.gone && !(e.dead && e.squash <= 0));
   }
 
   function updateItems() {
@@ -563,11 +725,19 @@
   // Update loop
   // ---------------------------------------------------------------------------
   function updatePlay() {
-    if (game.player.invincible > 0) game.player.invincible--;
+    const p = game.player;
+    if (p.invincible > 0) p.invincible--;
+    tickAbilities(p);
+    if (!p.dead) {
+      if (edges.power) usePower(p);
+      if (edges.fire) useFire(p);
+    }
     updatePlayer();
     if (game.state !== 'play') return; // flag reached or died in a pit this frame
     updateEnemies();
     if (!game.player.dead) checkEnemies();
+    updateIcicles();
+    updateCubes();
     updateItems();
     updateTexts();
     for (const [key, v] of game.bumps) {
@@ -602,6 +772,8 @@
     edges.confirm = false;
     edges.menu = 0;
     edges.pick = -1;
+    edges.fire = false;
+    edges.power = false;
   }
 
   // ---------------------------------------------------------------------------
@@ -922,6 +1094,22 @@
     }
   }
 
+  // Ice cube (centre x/y, size s). Used for frozen monsters and thrown cubes.
+  function drawIceCube(cx, cy, s, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = 'rgba(170, 235, 255, 0.78)';
+    ctx.strokeStyle = '#3fb6e6';
+    ctx.lineWidth = 2;
+    rr(ctx, cx - s / 2, cy - s / 2, s, s, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.fillRect(cx - s / 2 + 4, cy - s / 2 + 4, 7, 3);
+    ctx.fillRect(cx - s / 2 + 4, cy - s / 2 + 9, 3, 6);
+    ctx.restore();
+  }
+
   // Scorpion (alacrán) enemy
   function drawScorpion(e) {
     const cx = e.x + e.w / 2, base = e.y + e.h;
@@ -976,8 +1164,44 @@
     ctx.restore();
   }
 
+  // A frozen scorpion, encased in ice. Flickers when about to thaw.
+  function drawFrozenEnemy(e) {
+    const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
+    const warning = e.thaw < 90 && Math.floor(game.frame / 6) % 2 === 0;
+    ctx.save();
+    ctx.globalAlpha = warning ? 0.35 : 0.6;
+    drawScorpion(e);
+    ctx.restore();
+    drawIceCube(cx, cy, 34, warning ? 0.5 : 0.9);
+  }
+
   function drawEnemies() {
-    for (const e of game.enemies) drawScorpion(e);
+    for (const e of game.enemies) {
+      if (e.frozen) drawFrozenEnemy(e);
+      else drawScorpion(e);
+    }
+  }
+
+  function drawProjectiles() {
+    for (const ic of game.icicles) {
+      const d = Math.sign(ic.vx) || 1;
+      const cx = ic.x + ic.w / 2, cy = ic.y + ic.h / 2;
+      ctx.save();
+      ctx.fillStyle = '#d6f6ff';
+      ctx.strokeStyle = '#3fb6e6';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + d * ic.w / 2, cy);
+      ctx.lineTo(cx - d * ic.w / 2, cy - ic.h / 2);
+      ctx.lineTo(cx - d * ic.w / 2, cy + ic.h / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    for (const c of game.cubes) {
+      drawIceCube(c.x + c.w / 2, c.y + c.h / 2, c.w, 1);
+    }
   }
 
   function drawItems() {
@@ -1005,13 +1229,22 @@
     ctx.restore();
   }
 
-  // Sombrero: (x, y) is the brim centre; the crown rises above it
+  // Sombrero: (x, y) is the brim centre; the crown rises above it.
+  // Drawn after the head so it sits on top.
   function drawSombrero(g, x, y, s) {
     g.fillStyle = '#e0b04a';
-    g.beginPath(); g.ellipse(x, y, 6 * s, 6 * s, 0, Math.PI, Math.PI * 2); g.fill();
-    g.beginPath(); g.ellipse(x, y, 14 * s, 3.5 * s, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath();
+    g.moveTo(x - 6 * s, y);
+    g.quadraticCurveTo(x - 6 * s, y - 11 * s, x, y - 11 * s);
+    g.quadraticCurveTo(x + 6 * s, y - 11 * s, x + 6 * s, y);
+    g.closePath();
+    g.fill();
+    g.beginPath(); g.ellipse(x, y, 15 * s, 3.8 * s, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#a77a1f';
+    g.lineWidth = 0.8;
+    g.stroke();
     g.fillStyle = '#c62828';
-    g.fillRect(x - 6 * s, y - 2.5 * s, 12 * s, 2.5 * s);
+    g.fillRect(x - 6 * s, y - 3.5 * s, 12 * s, 2.5 * s);
   }
 
   function eyeAt(g, ex, ey) {
@@ -1027,6 +1260,7 @@
     const face = o.face || 1;
     const legSwing = o.onGround ? Math.sin(o.walk || 0) * 3 : 0;
     const body = o.invincible ? `hsl(${(o.frame * 12) % 360} 95% 60%)` : ch.color;
+    const PI2 = Math.PI * 2;
 
     g.save();
     g.globalAlpha = o.alpha == null ? 1 : o.alpha;
@@ -1034,98 +1268,105 @@
     g.scale(face * s, s);
     g.lineCap = 'round';
 
-    if (ch.id === 'lupita') {
-      // Axolotl: tail, feathery pink gills, round body, big smile
-      g.fillStyle = ch.dark;
-      g.beginPath(); g.ellipse(-14, -9, 6, 3, -0.4, 0, Math.PI * 2); g.fill();
-      rr(g, -8 + legSwing, -7, 6, 7, 3); g.fill();
-      rr(g, 2 - legSwing, -7, 6, 7, 3); g.fill();
+    if (ch.id === 'fizz') {
+      // Fox: fluffy tail with white tip, pointy ears, white muzzle
+      g.fillStyle = ch.color;
+      g.beginPath(); g.ellipse(-15, -10, 8, 4, -0.5, 0, PI2); g.fill();
+      g.fillStyle = '#ffffff';
+      g.beginPath(); g.ellipse(-20.5, -13, 3, 2.4, -0.5, 0, PI2); g.fill();
 
-      g.strokeStyle = '#ff4f8b';
-      g.lineWidth = 2.5;
-      for (let i = 0; i < 3; i++) {
-        g.beginPath(); g.moveTo(-5, -26 + i * 4); g.lineTo(-13, -29 + i * 4); g.stroke();
-      }
+      g.fillStyle = ch.dark;
+      rr(g, -8 + legSwing, -7, 6, 7, 2); g.fill();
+      rr(g, 2 - legSwing, -7, 6, 7, 2); g.fill();
 
       g.fillStyle = body;
       rr(g, -10, -20, 20, 15, 7); g.fill();
       g.fillStyle = ch.belly;
-      g.beginPath(); g.ellipse(2, -12, 6, 6.5, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(2, -12, 6, 6.5, 0, 0, PI2); g.fill();
 
+      // Ears
       g.fillStyle = body;
-      g.beginPath(); g.arc(1, -23, 8.5, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.moveTo(-6, -27); g.lineTo(-7, -38); g.lineTo(1, -30); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(2, -30); g.lineTo(6, -38); g.lineTo(7, -27); g.closePath(); g.fill();
+      g.fillStyle = '#ffd7b0';
+      g.beginPath(); g.moveTo(-5, -29); g.lineTo(-6, -35); g.lineTo(-2, -30); g.closePath(); g.fill();
 
-      g.fillStyle = 'rgba(255, 120, 160, 0.6)';
-      g.beginPath(); g.arc(3, -18, 2, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = ch.dark;
-      g.lineWidth = 1.6;
-      g.beginPath(); g.arc(6, -20, 3, 0.2, 1.3); g.stroke();
-      eyeAt(g, 5, -24);
-      drawSombrero(g, 1, -29, 0.85);
-
-    } else if (ch.id === 'pancho') {
-      // Armadillo with a sombrero
-      g.fillStyle = ch.dark;
-      rr(g, -8 + legSwing, -6, 6, 6, 2); g.fill();
-      rr(g, 2 - legSwing, -6, 6, 6, 2); g.fill();
-
+      // Head and muzzle
       g.fillStyle = body;
-      g.beginPath(); g.ellipse(0, -12, 11, 9, 0, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = ch.dark;
-      g.lineWidth = 1.5;
-      for (const bx of [-5, 0, 5]) {
-        g.beginPath(); g.moveTo(bx, -20.5); g.quadraticCurveTo(bx + 1.8, -12, bx, -3.5); g.stroke();
-      }
+      g.beginPath(); g.arc(1, -23, 8.5, 0, PI2); g.fill();
       g.fillStyle = ch.belly;
-      g.beginPath(); g.ellipse(1, -4, 7, 3, 0, 0, Math.PI * 2); g.fill();
-
-      g.fillStyle = ch.dark;
-      g.beginPath(); g.arc(3, -23, 3, 0, Math.PI * 2); g.fill();
-      g.fillStyle = body;
-      g.beginPath(); g.arc(7, -18, 7, 0, Math.PI * 2); g.fill();
-      g.fillStyle = ch.belly;
-      rr(g, 12, -19, 5, 4, 2); g.fill();
+      g.beginPath(); g.moveTo(6, -20); g.lineTo(15, -18); g.lineTo(6, -15); g.closePath(); g.fill();
       g.fillStyle = '#222';
-      g.beginPath(); g.arc(16.5, -17.5, 1, 0, Math.PI * 2); g.fill();
-      eyeAt(g, 10, -20);
+      g.beginPath(); g.arc(14.5, -18.5, 1.6, 0, PI2); g.fill();
+      eyeAt(g, 5, -24);
 
-      drawSombrero(g, 7, -25, 1);
+      drawSombrero(g, 1, -30, 1.05);
 
-    } else if (ch.id === 'quetzi') {
-      // Quetzal: long tail, red chest, crest and yellow beak
-      g.strokeStyle = ch.dark;
-      g.lineWidth = 3;
-      for (const dy of [-3, 0, 3]) {
-        g.beginPath();
-        g.moveTo(-8, -12);
-        g.quadraticCurveTo(-20, -14 + dy * 1.5, -30, -10 + dy * 2);
-        g.stroke();
+    } else if (ch.id === 'rex') {
+      // Dino: tail, back spikes, big head, mustache
+      g.fillStyle = body;
+      g.beginPath();
+      g.moveTo(-6, -14);
+      g.quadraticCurveTo(-18, -10, -24, -6);
+      g.quadraticCurveTo(-16, -6, -6, -8);
+      g.closePath(); g.fill();
+
+      g.fillStyle = ch.dark;
+      rr(g, -7 + legSwing, -7, 7, 7, 2); g.fill();
+      rr(g, 2 - legSwing, -7, 7, 7, 2); g.fill();
+      for (const sx of [-8, -3, 2]) {
+        g.beginPath(); g.moveTo(sx - 3, -18); g.lineTo(sx, -25); g.lineTo(sx + 3, -18); g.closePath(); g.fill();
       }
+
+      g.fillStyle = body;
+      g.beginPath(); g.ellipse(0, -13, 11, 9, 0, 0, PI2); g.fill();
+      g.fillStyle = ch.belly;
+      g.beginPath(); g.ellipse(2, -12, 6, 6, 0, 0, PI2); g.fill();
+
+      g.fillStyle = body;
+      g.beginPath(); g.ellipse(6, -25, 9.5, 8, 0, 0, PI2); g.fill();
+      rr(g, 8, -28, 10, 7, 3); g.fill();
+      eyeAt(g, 7, -28);
+
+      // Mustache (his favourite feature)
+      g.fillStyle = '#2a1a10';
+      g.beginPath(); g.ellipse(13.5, -20.5, 5.5, 2.2, 0, 0, PI2); g.fill();
+      g.beginPath(); g.arc(8, -20.5, 1.9, 0, PI2); g.fill();
+      g.beginPath(); g.arc(19, -20.5, 1.9, 0, PI2); g.fill();
+
+      // Open mouth while chomping
+      if (o.eating) {
+        g.fillStyle = '#5a0d0d';
+        g.beginPath(); g.moveTo(9, -17); g.lineTo(19, -17); g.lineTo(14, -13); g.closePath(); g.fill();
+      }
+
+      drawSombrero(g, 6, -33, 1.0);
+
+    } else if (ch.id === 'pip') {
+      // Penguin: orange feet, flippers (spread when gliding), white belly, beak
+      g.fillStyle = '#ffb020';
+      rr(g, -6 + legSwing, -4, 6, 4, 2); g.fill();
+      rr(g, 1 - legSwing, -4, 6, 4, 2); g.fill();
 
       g.fillStyle = ch.dark;
       if (o.gliding) {
-        g.beginPath(); g.moveTo(-4, -18); g.lineTo(-18, -34); g.lineTo(6, -20); g.closePath(); g.fill();
+        g.beginPath(); g.moveTo(-6, -18); g.lineTo(-22, -30); g.lineTo(-4, -8); g.closePath(); g.fill();
       } else {
-        g.beginPath(); g.ellipse(-6, -13, 5, 8, 0.4, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.ellipse(-10, -12, 3, 6, 0.3, 0, PI2); g.fill();
       }
 
-      g.fillStyle = '#ffb020';
-      rr(g, -6 + legSwing, -7, 5, 7, 2); g.fill();
-      rr(g, 1 - legSwing, -7, 5, 7, 2); g.fill();
-
       g.fillStyle = body;
-      g.beginPath(); g.ellipse(0, -12, 10, 9, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(0, -13, 10, 11, 0, 0, PI2); g.fill();
       g.fillStyle = ch.belly;
-      g.beginPath(); g.ellipse(3, -11, 6, 7, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(2, -11, 6, 8, 0, 0, PI2); g.fill();
 
       g.fillStyle = body;
-      g.beginPath(); g.arc(3, -23, 8, 0, Math.PI * 2); g.fill();
-      g.fillStyle = ch.dark;
-      drawSombrero(g, 3, -29, 0.9);
+      g.beginPath(); g.arc(2, -25, 8, 0, PI2); g.fill();
+      g.fillStyle = '#ffb020';
+      g.beginPath(); g.moveTo(9, -27); g.lineTo(17, -24); g.lineTo(9, -22); g.closePath(); g.fill();
+      eyeAt(g, 6, -27);
 
-      g.fillStyle = '#ffc107';
-      g.beginPath(); g.moveTo(9, -25); g.lineTo(17, -22); g.lineTo(9, -20); g.closePath(); g.fill();
-      eyeAt(g, 6, -25);
+      drawSombrero(g, 2, -33, 0.95);
     }
 
     g.restore();
@@ -1133,15 +1374,25 @@
 
   function drawPlayer() {
     const p = game.player;
+    let alpha = 1;
+    if (p.dead) alpha = 0.8;
+    else if (p.invisTimer > 0) alpha = 0.35;   // Fizz is vanished but still visible
+
     drawHero(ctx, p.char, p.x + p.w / 2, p.y + p.h, {
       face: p.face,
       walk: p.walk,
       onGround: p.onGround,
       gliding: p.gliding,
+      eating: p.eatAnim > 0,
       invincible: p.invincible > 0,
       frame: game.frame,
-      alpha: p.dead ? 0.8 : 1
+      alpha
     });
+
+    // Pip carries the frozen monster above his head
+    if (p.holding && !p.dead) {
+      drawIceCube(p.x + p.w / 2, p.y - 24, 22, 1);
+    }
   }
 
   function drawHUD() {
@@ -1155,6 +1406,27 @@
     if (p.invincible > 0) {
       text(`SUN ${Math.ceil(p.invincible / 60)}s!`, W / 2, 62, 18, '#ffe066', 'center');
     }
+
+    // Ability status for the current hero
+    const sec = (f) => Math.ceil(f / 60);
+    let msg, color = '#ffffff';
+    if (p.char.id === 'fizz') {
+      if (p.invisTimer > 0) { msg = `VANISHED ${sec(p.invisTimer)}s`; color = '#bfefff'; }
+      else if (p.invisCD > 0) { msg = `VANISH ready in ${sec(p.invisCD)}s`; }
+      else { msg = 'VANISH READY: press E or Shift'; color = '#ffe066'; }
+    } else if (p.char.id === 'rex') {
+      msg = 'CHOMP: left-click to eat monsters in front';
+      color = '#b6ff6e';
+    } else if (p.holding) {
+      msg = 'ICE CUBE: left-click to throw it';
+      color = '#9ae6ff';
+    } else if (p.iceCD > 0) {
+      msg = `ICICLE ready in ${sec(p.iceCD)}s`;
+    } else {
+      msg = 'ICICLE READY: left-click to freeze a monster';
+      color = '#ffe066';
+    }
+    text(msg, 20, H - 14, 17, color, 'left');
   }
 
   function panel(title, sub) {
@@ -1195,17 +1467,17 @@
 
       drawHero(ctx, ch, x + CARD_W / 2, feetY, {
         scale: 2.6, face: 1, walk: 0, onGround: true, frame: game.frame,
-        invincible: false, gliding: ch.id === 'quetzi' && sel
+        invincible: false, gliding: ch.id === 'pip' && sel
       });
 
       text(ch.name, x + CARD_W / 2, y + 200, 17, '#222222', 'center');
-      text(`Ability: ${ch.abilityName}`, x + CARD_W / 2, y + 224, 16, '#c05a00', 'center');
+      text(ch.abilityName, x + CARD_W / 2, y + 224, 15, '#c05a00', 'center');
       text(ch.blurb, x + CARD_W / 2, y + 244, 13, '#555555', 'center', 'normal');
       text(String(i + 1), x + 20, y + 30, 18, '#444444', 'left');
     });
 
     text('Click a hero (or press 1-3), then Enter / Space to start', W / 2, 490, 18, '#ffffff', 'center');
-    text('Stomp scorpions · Collect coins · Hit the ? blocks · Reach the flag', W / 2, 518, 16, '#ffffff', 'center', 'normal');
+    text('Chomp & freeze monsters · Collect coins · Hit the ? blocks · Reach the flag', W / 2, 518, 16, '#ffffff', 'center', 'normal');
   }
 
   function render() {
@@ -1216,6 +1488,7 @@
     ctx.translate(-Math.round(game.camX), 0);
     drawTiles();
     drawEnemies();
+    drawProjectiles();
     drawItems();
     drawPlayer();
     drawTexts();
@@ -1236,13 +1509,15 @@
   // ---------------------------------------------------------------------------
   function press(act) {
     ensureAudio();
+    if (act === 'fire') { edges.fire = true; return; }
+    if (act === 'power') { edges.power = true; return; }
     held[act] = true;
     if (act === 'jump') edges.jump = true;
     if (act === 'left') edges.menu = -1;
     if (act === 'right') edges.menu = 1;
   }
   function release(act) {
-    held[act] = false;
+    if (act in held) held[act] = false;
   }
 
   window.addEventListener('keydown', (e) => {
@@ -1252,6 +1527,8 @@
       e.preventDefault();
       if (!e.repeat) press(act);
     }
+    if (!e.repeat && FIRE_KEYS.has(e.code)) edges.fire = true;
+    if (!e.repeat && POWER_KEYS.has(e.code)) edges.power = true;
     if (e.code === 'Enter' || e.code === 'NumpadEnter') edges.confirm = true;
     const digits = { Digit1: 0, Digit2: 1, Digit3: 2 };
     if (digits[e.code] !== undefined) edges.pick = digits[e.code];
@@ -1274,13 +1551,22 @@
     });
   });
 
+  canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
+
   canvas.addEventListener('pointerdown', (ev) => {
     ensureAudio();
     const rect = canvas.getBoundingClientRect();
     const x = (ev.clientX - rect.left) * (W / rect.width);
     const y = (ev.clientY - rect.top) * (H / rect.height);
+
+    // In play: left click = FIRE (chomp / icicle / throw), right click = POWER
+    if (game.state === 'play') {
+      if (ev.button === 0) edges.fire = true;
+      else if (ev.button === 2) edges.power = true;
+      return;
+    }
     if (game.state === 'over' || game.state === 'win') { edges.confirm = true; return; }
-    if (game.state !== 'title') return;
+    if (game.state !== 'title' || ev.button !== 0) return;
     CARD_XS.forEach((cx, i) => {
       if (x >= cx && x <= cx + CARD_W && y >= CARD_Y && y <= CARD_Y + CARD_H) {
         if (game.selected === i) edges.confirm = true;
