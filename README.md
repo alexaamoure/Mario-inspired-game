@@ -16,6 +16,7 @@ A side-scrolling 2D platformer in the Mario style with a Mexican theme and three
   - Pits, coins with 1UP every 20 coins
   - Lives, score, level-clear and game-over screens
   - Keyboard, mouse, click/tap hero select, and on-screen touch controls (including FIRE and POWER)
+  - **Menu and level select**: a LEVELS button on the title screen and a MENU button during play. Choose Level 1, 2 or 3 directly, restart the current level, resume, or go back to hero select
   - Synth sound effects via Web Audio (no asset files)
 
 ## URLs
@@ -38,6 +39,8 @@ No API endpoints yet.
 | Power (Fizz vanish) | E or Shift | Right click | POWER button |
 | Select hero | Click a card or press 1 / 2 / 3 | Click a card | Tap a card |
 | Start / continue | Enter or Space | - | Tap the selected card |
+| Open menu / level select | M or Escape | Click the LEVELS or MENU button | MENU button |
+| Move in menu | Up / Down or W / S | Click an item | Tap an item |
 
 ## Data Architecture
 - **Data Models**: Levels are defined as rectangle operations on a tile grid (`LEVELS` in `game.js`). Character stats are in `CHARACTERS`. Ability timers live on the player (`invisTimer`, `invisCD`, `eatCD`, `iceCD`, `holding`); frozen enemies carry `frozen`, `thaw`, `gone`; icicles and thrown cubes live in `icicles` and `cubes`.
@@ -49,9 +52,10 @@ No API endpoints yet.
 2. Run right and jump over or onto enemies. Land on a scorpion to stomp it.
 3. Use FIRE to chomp (Rex) or shoot an icicle (Pip). Pick up a frozen enemy as Pip and FIRE again to throw it.
 4. Use POWER to make Fizz vanish for 5 seconds. Fizz is still visible but cannot be hurt by enemies.
-5. Hit `?` blocks from below for coins and `★` blocks for the Sun power.
-6. Avoid pits and touching enemies from the side. You have 3 lives.
-7. Reach the flag at the end of each level to advance.
+5. Press M or Escape (or click MENU) to open the pause menu and jump to any level.
+6. Hit `?` blocks from below for coins and `★` blocks for the Sun power.
+7. Avoid pits and touching enemies from the side. You have 3 lives.
+8. Reach the flag at the end of each level to advance.
 
 ## Features Not Yet Implemented
 - Sound on/off toggle and mute button
@@ -71,4 +75,4 @@ No API endpoints yet.
 - **Platform**: Cloudflare Pages (Hono + Vite build)
 - **Status**: Local dev running on port 3000 under PM2; GitHub repo updated. Not deployed to Cloudflare yet.
 - **Tech Stack**: Hono, TypeScript/JSX, Vite, Canvas 2D, vanilla JavaScript
-- **Last Updated**: 2026-12-02
+- **Last Updated**: 2026-12-04

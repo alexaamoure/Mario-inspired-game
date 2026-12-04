@@ -162,12 +162,16 @@
     ArrowRight: 'right', KeyD: 'right',
     ArrowUp: 'jump', KeyW: 'jump', Space: 'jump'
   };
+  // Menu navigation keys (only used while the menu is open)
+  const MENU_NAV = { ArrowUp: -1, KeyW: -1, ArrowDown: 1, KeyS: 1 };
+  // Canvas-space rectangle of the MENU (play) / LEVELS (title) button
+  const MENU_BTN = { x: 810, y: 496, w: 130, h: 36 };
 
   // ---------------------------------------------------------------------------
   // State
   // ---------------------------------------------------------------------------
   const game = {
-    state: 'title',         // title | play | clear | over | win
+    state: 'title',         // title | play | clear | over | win | menu
     selected: 0,            // hero highlighted on title screen
     charIndex: 0,
     levelIndex: 0,
@@ -175,11 +179,13 @@
     grid: [], level: null, player: null,
     enemies: [], items: [], bumps: new Map(), texts: [],
     icicles: [], cubes: [],   // Pip's projectiles
-    camX: 0, frame: 0, timer: 0
+    camX: 0, frame: 0, timer: 0,
+    menuFrom: 'title',      // screen the menu was opened from: title | play
+    menuSel: 0              // highlighted menu item
   };
 
   const held = { left: false, right: false, jump: false };
-  const edges = { jump: false, confirm: false, menu: 0, pick: -1, fire: false, power: false };
+  const edges = { jump: false, confirm: false, menu: 0, pick: -1, fire: false, power: false, nav: 0, toggleMenu: false };
 
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
@@ -754,11 +760,82 @@
     if (edges.confirm || edges.jump) startGame();
   }
 
+  // ---------------------------------------------------------------------------
+  // Menu: pause menu in play, level select on the title screen
+  // ---------------------------------------------------------------------------
+  function inRect(x, y, r) {
+    return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+  }
+
+  function menuItemRect(i) {
+    return { x: W / 2 - 190, y: 186 + i * 50, w: 380, h: 40 };
+  }
+
+  function menuItems() {
+    const items = [];
+    if (game.menuFrom === 'play') items.push({ label: 'Resume', act: 'resume' });
+    LEVELS.forEach((L, i) => items.push({ label: `Level ${i + 1} · ${L.name}`, act: 'level', idx: i }));
+    if (game.menuFrom === 'play') {
+      items.push({ label: 'Restart this level', act: 'restart' });
+      items.push({ label: 'Quit to hero select', act: 'title' });
+    } else {
+      items.push({ label: 'Back', act: 'title' });
+    }
+    return items;
+  }
+
+  function openMenu() {
+    game.menuFrom = game.state;
+    if (game.state === 'play') game.selected = game.charIndex;
+    game.menuSel = 0;
+    held.left = held.right = held.jump = false;
+    game.state = 'menu';
+  }
+
+  function closeMenu() {
+    held.left = held.right = held.jump = false;
+    game.state = game.menuFrom === 'play' ? 'play' : 'title';
+  }
+
+  function startLevelFromMenu(idx) {
+    game.charIndex = game.selected;
+    game.score = 0;
+    game.coins = 0;
+    game.lives = 3;
+    loadLevel(idx);
+    game.state = 'play';
+  }
+
+  function activateMenu(item) {
+    switch (item.act) {
+      case 'resume': closeMenu(); break;
+      case 'level': startLevelFromMenu(item.idx); break;
+      case 'restart':
+        loadLevel(game.levelIndex);
+        game.state = 'play';
+        break;
+      case 'title': game.state = 'title'; break;
+    }
+  }
+
+  function updateMenu() {
+    const items = menuItems();
+    if (edges.nav) {
+      game.menuSel = (game.menuSel + edges.nav + items.length) % items.length;
+    }
+    if (edges.confirm || edges.jump) activateMenu(items[game.menuSel]);
+  }
+
   function update() {
     game.frame++;
+    if (edges.toggleMenu) {
+      if (game.state === 'play' || game.state === 'title') openMenu();
+      else if (game.state === 'menu') closeMenu();
+    }
     switch (game.state) {
       case 'title': updateTitle(); break;
       case 'play': updatePlay(); break;
+      case 'menu': updateMenu(); break;
       case 'clear':
         game.timer--;
         if (game.timer <= 0) nextLevel();
@@ -774,6 +851,8 @@
     edges.pick = -1;
     edges.fire = false;
     edges.power = false;
+    edges.nav = 0;
+    edges.toggleMenu = false;
   }
 
   // ---------------------------------------------------------------------------
@@ -1480,9 +1559,43 @@
     text('Chomp & freeze monsters · Collect coins · Hit the ? blocks · Reach the flag', W / 2, 518, 16, '#ffffff', 'center', 'normal');
   }
 
-  function render() {
-    if (game.state === 'title') { drawTitle(); return; }
+  function drawMenuButton(label) {
+    const b = MENU_BTN;
+    ctx.fillStyle = 'rgba(60, 20, 0, 0.7)';
+    rr(ctx, b.x, b.y, b.w, b.h, 10);
+    ctx.fill();
+    ctx.strokeStyle = '#ffd23f';
+    ctx.lineWidth = 2;
+    rr(ctx, b.x, b.y, b.w, b.h, 10);
+    ctx.stroke();
+    text(label, b.x + b.w / 2, b.y + 24, 17, '#ffd23f', 'center');
+  }
 
+  function drawMenu() {
+    ctx.fillStyle = game.menuFrom === 'title' ? 'rgba(60, 20, 0, 0.82)' : 'rgba(60, 20, 0, 0.6)';
+    ctx.fillRect(0, 0, W, H);
+    text(game.menuFrom === 'play' ? 'PAUSE MENU' : 'LEVEL SELECT', W / 2, 118, 46, '#ffd23f', 'center');
+    text(`Playing as ${CHARACTERS[game.selected].name}`, W / 2, 152, 18, '#ffffff', 'center');
+
+    menuItems().forEach((it, i) => {
+      const r = menuItemRect(i);
+      const sel = i === game.menuSel;
+      ctx.fillStyle = sel ? '#fff8d6' : 'rgba(255,255,255,0.85)';
+      rr(ctx, r.x, r.y, r.w, r.h, 12);
+      ctx.fill();
+      if (sel) {
+        ctx.strokeStyle = '#e53935';
+        ctx.lineWidth = 4;
+        rr(ctx, r.x, r.y, r.w, r.h, 12);
+        ctx.stroke();
+      }
+      text(it.label, W / 2, r.y + 27, 20, '#222222', 'center');
+    });
+
+    text('Up / Down or W / S to move · Enter / Space to choose · Esc or M to close', W / 2, 516, 15, '#ffffff', 'center', 'normal');
+  }
+
+  function drawPlayScene() {
     drawBackground();
     ctx.save();
     ctx.translate(-Math.round(game.camX), 0);
@@ -1494,6 +1607,23 @@
     drawTexts();
     ctx.restore();
     drawHUD();
+  }
+
+  function render() {
+    if (game.state === 'title') {
+      drawTitle();
+      drawMenuButton('LEVELS');
+      return;
+    }
+    if (game.state === 'menu') {
+      if (game.menuFrom === 'title') drawTitle();
+      else drawPlayScene();
+      drawMenu();
+      return;
+    }
+
+    drawPlayScene();
+    if (game.state === 'play') drawMenuButton('MENU');
 
     if (game.state === 'clear') {
       panel('LEVEL CLEAR!', '+500 bonus');
@@ -1511,6 +1641,7 @@
     ensureAudio();
     if (act === 'fire') { edges.fire = true; return; }
     if (act === 'power') { edges.power = true; return; }
+    if (act === 'menu') { edges.toggleMenu = true; return; }
     held[act] = true;
     if (act === 'jump') edges.jump = true;
     if (act === 'left') edges.menu = -1;
@@ -1522,6 +1653,12 @@
 
   window.addEventListener('keydown', (e) => {
     ensureAudio();
+    if (game.state === 'menu' && MENU_NAV[e.code] !== undefined) {
+      e.preventDefault();
+      if (!e.repeat) edges.nav += MENU_NAV[e.code];
+      return;
+    }
+    if (!e.repeat && (e.code === 'KeyM' || e.code === 'Escape')) edges.toggleMenu = true;
     const act = KEYMAP[e.code];
     if (act) {
       e.preventDefault();
@@ -1558,6 +1695,22 @@
     const rect = canvas.getBoundingClientRect();
     const x = (ev.clientX - rect.left) * (W / rect.width);
     const y = (ev.clientY - rect.top) * (H / rect.height);
+
+    if (game.state === 'menu') {
+      if (ev.button === 0) {
+        menuItems().forEach((it, i) => {
+          if (inRect(x, y, menuItemRect(i))) {
+            game.menuSel = i;
+            activateMenu(it);
+          }
+        });
+      }
+      return;
+    }
+    if ((game.state === 'play' || game.state === 'title') && ev.button === 0 && inRect(x, y, MENU_BTN)) {
+      openMenu();
+      return;
+    }
 
     // In play: left click = FIRE (chomp / icicle / throw), right click = POWER
     if (game.state === 'play') {
